@@ -9,6 +9,9 @@ export const peerOptions = {
   },
 };
 
+// 玩家頁的網址。關主頁在自己電腦上執行時，手機打不開電腦裡的網頁，QR code 就改用這個網址。
+export const playerPage = 'https://jenjun97.github.io/quiz-game-web/';
+
 // 時間單位都是毫秒
 export const timing = {
   ping: 2000,          // 手機每隔多久跟關主確認一次連線

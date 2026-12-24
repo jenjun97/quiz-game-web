@@ -3,11 +3,12 @@ import { createHostNet } from './host-net.js';
 import { loadFolders, loadQuiz, loadMedia, answerText } from './quiz-file.js';
 import * as G from './game.js';
 import { Stage } from './stage.js';
-import { timing } from './config.js';
+import { playerPage, timing } from './config.js';
 import { randomId, load, save, remove, remember, keepAwake } from './util.js';
 
 const room = remember('quiz.room', () => `quiz-${randomId(12)}`);
-const link = new URL(`./?room=${room}&openExternalBrowser=1`, location.href).href;
+const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+const link = new URL(`?room=${room}&openExternalBrowser=1`, isLocal ? playerPage : new URL('./', location.href)).href;
 const gameKey = (folder) => `quiz.game.${folder}`;
 
 // page：list 場次清單 / loading 載入中 / preview 檢查題目 / game 進行中
@@ -390,7 +391,7 @@ createApp({
       return '';
     });
     return {
-      ui, S, live, media, screen, dialog, view, ranks, can, hint, hasSaved, isOnline, answerText,
+      ui, S, live, media, screen, dialog, isLocal, view, ranks, can, hint, hasSaved, isOnline, answerText,
       simLink: `test-players.html?room=${room}`,
       q: computed(() => (S.game ? G.question(S.game) : null)),
       netText: computed(() => ({

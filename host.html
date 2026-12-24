@@ -12,6 +12,12 @@
   <script type="module" src="js/host.js"></script>
 </head>
 <body>
+<script>
+  // 直接點兩下開啟時，瀏覽器會擋掉程式和題目檔，畫面會是空白的，所以先說明
+  if (location.protocol === 'file:') {
+    document.write('<section class="notice"><h1>這樣開啟不能用</h1><p>請回到資料夾，改點兩下 start-local.bat，或使用 GitHub 上的網址。</p></section>');
+  }
+</script>
 <main id="app" v-cloak>
   <section v-if="ui.duplicate" class="notice">
     <h1>關主頁已經在另一個分頁開啟</h1>
@@ -24,6 +30,7 @@
       <h1>選擇場次</h1>
       <p class="net" :class="live.net" role="status">{{ netText }}</p>
     </header>
+    <p v-if="isLocal" class="report">正在使用這台電腦裡的題目。玩家掃 QR code 時，開啟的是 GitHub 上的玩家頁。</p>
     <p v-if="ui.listError" class="error" role="alert">{{ ui.listError }}</p>
     <p v-else-if="!ui.sessions">正在讀取場次清單</p>
     <p v-else-if="!ui.sessions.length">場次清單是空的，請在 sessions/list.xlsx 填上資料夾名稱。</p>
