@@ -3,65 +3,180 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>關主｜連線小測試</title>
+  <title>搶答遊戲｜關主</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/stage.css">
   <script src="lib/peerjs.min.js"></script>
+  <script src="lib/read-excel-file.min.js"></script>
   <script type="module" src="js/host.js"></script>
 </head>
 <body>
 <main id="app" v-cloak>
-  <section v-if="duplicate" class="notice">
+  <section v-if="ui.duplicate" class="notice">
     <h1>關主頁已經在另一個分頁開啟</h1>
     <p>請回到原本的分頁。如果已經關掉，重新整理這一頁就可以。</p>
   </section>
 
-  <div v-else class="host">
-    <aside class="join-side">
-      <div class="qr" v-html="qrSvg"></div>
+  <!-- 場次清單 -->
+  <section v-else-if="ui.page === 'list'" class="page">
+    <header class="page-head">
+      <h1>選擇場次</h1>
       <p class="net" :class="live.net" role="status">{{ netText }}</p>
-      <p class="hint url">{{ link }}</p>
-      <a :href="simLink" target="_blank">開啟 12 個模擬玩家</a>
-    </aside>
+    </header>
+    <p v-if="ui.listError" class="error" role="alert">{{ ui.listError }}</p>
+    <p v-else-if="!ui.sessions">正在讀取場次清單</p>
+    <p v-else-if="!ui.sessions.length">場次清單是空的，請在 sessions/list.xlsx 填上資料夾名稱。</p>
+    <ul v-else class="sessions">
+      <li v-for="s in ui.sessions" :key="s.folder">
+        <div>
+          <h2>{{ s.title }}</h2>
+          <p v-if="s.error" class="error">{{ s.error }}</p>
+          <p v-else class="hint">{{ s.total }} 題，資料夾 {{ s.folder }}</p>
+        </div>
+        <span class="status" :class="s.status">{{ statusText[s.status] }}</span>
+        <div class="buttons">
+          <button v-if="s.status !== 'new'" class="quiet" @click="restart(s.folder)">重新開始</button>
+          <button class="primary" :disabled="!!s.error" @click="openSession(s.folder)">{{ { new: '選這一場', playing: '繼續', ended: '看名次' }[s.status] }}</button>
+        </div>
+      </li>
+    </ul>
+    <footer class="page-foot">
+      <button class="quiet" @click="showList">重新讀取</button>
+      <a :href="simLink" target="_blank">測試用：開啟 12 個模擬玩家</a>
+    </footer>
+  </section>
 
-    <section class="stage">
-      <div class="big" :class="game.phase" aria-live="polite">
-        <template v-if="game.phase === 'counting'">{{ live.count }}</template>
-        <template v-else-if="game.phase === 'open'">請搶答</template>
-        <template v-else-if="game.phase === 'won'">
-          <span>{{ winnerName }}</span>
-          <small>{{ game.judged === null ? '搶到了' : game.judged ? '答對，加 1 分' : '答錯' }}</small>
-        </template>
-        <small v-else>按「準備搶答」，倒數 3 秒後開放</small>
-      </div>
+  <section v-else-if="ui.page === 'loading'" class="notice" role="status">
+    <h1>{{ ui.progress }}</h1>
+    <p>載入完才會進到下一步，進行中就不怕網路變慢。</p>
+  </section>
+
+  <!-- 檢查題目 -->
+  <section v-else-if="ui.page === 'preview'" class="page">
+    <header class="page-head">
+      <h1>{{ ui.quiz?.title || ui.folder }}</h1>
       <div class="buttons">
-        <button class="primary" :disabled="game.phase !== 'idle' || !game.players.length" @click="ready">準備搶答</button>
-        <button class="right" :disabled="game.phase !== 'won' || game.judged !== null" @click="judge(true)">答對</button>
-        <button class="wrong" :disabled="game.phase !== 'won' || game.judged !== null" @click="judge(false)">答錯</button>
-        <button :disabled="game.phase !== 'won' || game.judged === true" @click="clearWinner">清空搶答者</button>
-        <button @click="next">下一題</button>
+        <button class="quiet" @click="showList">回場次清單</button>
+        <button v-if="ui.errors.length" @click="openSession(ui.folder)">重新載入</button>
+        <button v-if="hasSaved" class="primary" @click="resumeAnyway">先繼續遊戲</button>
+        <button v-else class="primary" :disabled="!!ui.errors.length" @click="openJoin">開放加入</button>
       </div>
-      <div class="arrivals">
-        <h2>這一輪到達的順序（只有測試版顯示）</h2>
-        <p class="hint">收到 {{ live.received }} 則搶答，第一個有效的算搶到。</p>
-        <ol>
-          <li v-for="a in live.arrivals" :key="a.pid">{{ a.name }} <span class="hint">{{ a.ms }} 毫秒</span></li>
-        </ol>
-      </div>
-    </section>
+    </header>
 
-    <aside class="players">
-      <h2>線上 <b>{{ onlineCount }}</b> 人，共加入 {{ rows.length }} 人</h2>
-      <ul>
-        <li v-for="p in rows" :key="p.pid" :class="{ offline: !p.online }">
-          <span class="who">{{ p.name }}</span>
-          <span class="hint">{{ !p.online ? '離線' : p.rtt === undefined ? '' : `${p.rtt} 毫秒` }}</span>
-          <b>{{ p.score }}</b>
-        </li>
-      </ul>
-      <button class="quiet" :disabled="!rows.length" @click="reset">清除玩家，重新測試</button>
-    </aside>
+    <div v-if="ui.errors.length" class="report bad" role="alert">
+      <h2>{{ hasSaved ? '有檔案載入失敗，缺少的檔案不會顯示' : '修正這些地方才能開放加入' }}</h2>
+      <ul><li v-for="e in ui.errors" :key="e">{{ e }}</li></ul>
+    </div>
+    <div v-if="ui.warnings.length" class="report">
+      <h2>提醒，不影響進行</h2>
+      <ul><li v-for="w in ui.warnings" :key="w">{{ w }}</li></ul>
+    </div>
+
+    <template v-if="ui.quiz">
+      <p class="report private">這一頁看得到答案，請不要讓玩家看到螢幕。</p>
+      <h2>遊戲說明</h2>
+      <ol class="rules"><li v-for="(rule, i) in ui.quiz.rules" :key="i">{{ rule }}</li></ol>
+      <template v-for="t in ui.quiz.types" :key="t.name">
+        <h2 class="type-head">{{ t.name }} <small>{{ t.subtitle }}</small></h2>
+        <article v-for="item in ui.quiz.questions.filter((x) => x.type === t.name)" :key="item.row" class="card">
+          <h3>{{ item.label }} <small>{{ item.mode }}，Excel 第 {{ item.row }} 列</small></h3>
+          <p class="card-text">{{ item.text }}</p>
+          <p v-if="item.note" class="hint">備註：{{ item.note }}</p>
+          <p v-if="item.options.length">{{ item.options.map((o) => `${o.key} ${o.text}`).join('　') }}</p>
+          <p class="card-answer">答案：{{ answerText(item) || '沒有填' }}</p>
+          <div class="card-files">
+            <figure v-for="f in [['題目', item.file], ['答案', item.answerFile]].filter((x) => x[1])" :key="f[0]">
+              <figcaption class="hint">{{ f[0] }}檔案：{{ f[1] }}</figcaption>
+              <template v-if="S.files[f[1]]">
+                <img v-if="S.files[f[1]].kind === 'image'" :src="S.files[f[1]].url" alt="">
+                <video v-else-if="S.files[f[1]].kind === 'video'" :src="S.files[f[1]].url" controls preload="metadata"></video>
+                <audio v-else :src="S.files[f[1]].url" controls preload="metadata"></audio>
+              </template>
+              <p v-else class="error">沒有載入</p>
+            </figure>
+          </div>
+        </article>
+      </template>
+    </template>
+  </section>
+
+  <!-- 進行中 -->
+  <div v-else class="console">
+    <Stage :view="view" :audible="!screen.on" @media="onMedia"></Stage>
+
+    <footer class="controls">
+      <div class="bar">
+        <p class="net" :class="live.net" role="status">{{ netText }}</p>
+        <p v-if="screen.on && q && S.game.step === 'question'" class="secret">只有你看得到的答案：<b>{{ answerText(q) || '沒有填' }}</b></p>
+        <p v-if="screen.on && !screen.unlocked" class="error">請先點一下大電視畫面，才播得出聲音</p>
+        <p v-if="hint" class="tip" role="status">{{ hint }}</p>
+        <span class="gap"></span>
+        <button class="quiet" @click="openScreen">{{ screen.on ? '大電視已連接' : '開啟大電視畫面' }}</button>
+        <button class="quiet" @click="manage">玩家管理</button>
+        <button v-if="['type', 'question'].includes(S.game.step)" class="quiet" @click="finish">結束遊戲</button>
+        <button class="quiet" @click="backToList">回場次清單</button>
+      </div>
+
+      <div v-if="S.game.step === 'question'" class="bar">
+        <button class="primary" :disabled="!can.ready" @click="ready">準備搶答</button>
+        <button class="right" :disabled="!can.judge" @click="judge(true)">答對</button>
+        <button class="wrong" :disabled="!can.judge" @click="judge(false)">答錯</button>
+        <button :disabled="!can.clear" @click="clearWinner">清空搶答者</button>
+        <button :disabled="!can.rejudge" @click="rejudge">改判</button>
+        <span class="gap"></span>
+        <button :disabled="!can.playQuestion" @click="toggleMedia('question')">{{ media.slot === 'question' && media.playing ? '暫停題目' : '播放題目' }}</button>
+        <button :disabled="!(can.playQuestion || can.playAnswer)" @click="replay">從頭播放</button>
+        <button :disabled="!can.reveal" @click="reveal">答案</button>
+        <button :disabled="!can.playAnswer" @click="toggleMedia('answer')">{{ media.slot === 'answer' && media.playing ? '暫停答案' : '播放答案' }}</button>
+        <span class="gap"></span>
+        <button :disabled="!can.move" @click="redo">本題重來</button>
+        <button :disabled="!can.move" @click="prev">上一題</button>
+        <button class="primary" :disabled="!can.move" @click="next">{{ nextText }}</button>
+      </div>
+      <div v-else-if="S.game.step === 'result'" class="bar">
+        <span class="gap"></span>
+        <button @click="backToGame">返回遊戲</button>
+      </div>
+      <div v-else class="bar">
+        <span class="gap"></span>
+        <button v-if="S.game.step !== 'lobby'" @click="prev">{{ S.game.step === 'type' && S.game.index > 0 ? '上一題' : '上一頁' }}</button>
+        <button class="primary" @click="next">{{ nextText }}</button>
+      </div>
+    </footer>
+
+    <dialog id="manage" class="manage" @close="ui.managing = false">
+      <template v-if="ui.managing">
+        <h2>玩家管理</h2>
+        <p v-if="!ranks.length">還沒有玩家加入</p>
+        <table v-else>
+          <thead><tr><th>名字</th><th>狀態</th><th>延遲</th><th>得分</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="r in ranks" :key="r.id">
+              <td>{{ r.name }}</td>
+              <td>{{ r.left ? '已離開' : isOnline(r) ? '在線' : '離線' }}</td>
+              <td>{{ isOnline(r) && live.rtt[r.pid] !== undefined ? `${live.rtt[r.pid]} 毫秒` : '' }}</td>
+              <td class="adjust">
+                <button :aria-label="`${r.name} 減 1 分`" @click="adjust(r, -1)">−</button>
+                <b>{{ r.score }}</b>
+                <button :aria-label="`${r.name} 加 1 分`" @click="adjust(r, 1)">＋</button>
+              </td>
+              <td><button class="quiet" @click="removePlayer(r)">移除</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <form method="dialog"><button class="primary">關閉</button></form>
+      </template>
+    </dialog>
   </div>
+
+  <dialog id="ask" @cancel.prevent="closeDialog(false)">
+    <p>{{ dialog.text }}</p>
+    <div class="buttons">
+      <button @click="closeDialog(false)">取消</button>
+      <button class="primary" @click="closeDialog(true)">{{ dialog.ok }}</button>
+    </div>
+  </dialog>
 </main>
 </body>
 </html>

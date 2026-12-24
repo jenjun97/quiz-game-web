@@ -1,4 +1,4 @@
-// 測試用：在一個分頁裡模擬多位玩家。正式版不需要這個檔案。
+// 測試用：在一個分頁裡模擬多位玩家。活動當天用不到。
 import { createApp, reactive, ref, computed } from '../lib/vue.esm-browser.prod.js';
 import { createPlayerNet, createBuzzer } from './player-net.js';
 import { randomId } from './util.js';
@@ -6,11 +6,11 @@ import { randomId } from './util.js';
 const params = new URLSearchParams(location.search);
 const room = params.get('room');
 const total = Math.min(Number(params.get('n')) || 12, 30);
-const mashing = ref(true);
+const mashing = ref(false);
 const bots = reactive([]);
 
 function addBot(n) {
-  const bot = reactive({ name: `模擬${n}`, status: 'connecting', joined: false, score: 0, round: 0 });
+  const bot = reactive({ name: `模擬${n}`, status: 'connecting', joined: false, score: 0, round: '' });
   bots.push(bot);
   const net = createPlayerNet({
     room,
@@ -19,7 +19,7 @@ function addBot(n) {
     onMessage(msg) {
       if (msg.t !== 'state') return;
       Object.assign(bot, msg);
-      if (!msg.joined) net.send({ t: 'join', name: bot.name });
+      if (!msg.joined && msg.stage === 'play') net.send({ t: 'join', name: bot.name });
     },
   });
   bot.buzz = createBuzzer((msg) => net.send(msg));

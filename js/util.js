@@ -16,6 +16,10 @@ export function save(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+export function remove(key) {
+  localStorage.removeItem(key);
+}
+
 // 取得存好的值；第一次使用時產生並記住
 export function remember(key, create) {
   let value = load(key);

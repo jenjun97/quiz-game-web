@@ -17,10 +17,11 @@ body {
   color: var(--text);
   font: 18px/1.5 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
 }
-h1, h2, p, ul, ol { margin: 0; padding: 0; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h1 { font-size: 2rem; line-height: 1.3; }
-h2 { font-size: 1.1rem; font-weight: 400; color: var(--muted); }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1rem; }
 a { color: var(--accent); }
 b { font-variant-numeric: tabular-nums; }
 
@@ -29,10 +30,11 @@ button {
   font-weight: 700;
   border: 0;
   border-radius: 8px;
-  padding: .6em 1.2em;
+  padding: .55em 1em;
   color: var(--text);
   background: #40617f;
   cursor: pointer;
+  white-space: nowrap;
 }
 button:disabled { opacity: .35; cursor: default; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -40,11 +42,26 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .right { background: var(--right); }
 .wrong { background: var(--wrong); }
 .quiet { background: none; border: 1px solid var(--line); font-weight: 400; }
+.buttons { display: flex; gap: .8rem; flex-wrap: wrap; justify-content: flex-end; }
 .error { color: #ffaa9f; }
 .hint { color: var(--muted); font-size: .9rem; }
 .notice { max-width: 32em; margin: 0 auto; padding: 20vh 1.5rem; text-align: center; }
-.notice h1 { margin-bottom: .5em; }
+.notice h1 { margin-bottom: .5em; text-wrap: balance; }
+.notice button { margin-top: 1.5rem; }
+.who { overflow-wrap: anywhere; }
 
+dialog {
+  max-width: min(32rem, calc(100vw - 2rem));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1.5rem;
+  background: var(--panel);
+  color: var(--text);
+}
+dialog::backdrop { background: rgb(5 14 23 / .7); }
+dialog .buttons, dialog form { margin-top: 1.5rem; }
+
+/* 玩家手機 */
 .join { display: grid; gap: .8rem; max-width: 22rem; margin: 0 auto; padding: 14vh 1.5rem; }
 .join input {
   font: inherit;
@@ -56,8 +73,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   background: #fff;
   color: #111;
 }
-
-/* 玩家手機 */
 .pad {
   display: flex;
   flex-direction: column;
@@ -73,11 +88,11 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.pad-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; width: 100%; font-size: 1.4rem; }
-.pad-name { overflow-wrap: anywhere; }
-.pad-score { white-space: nowrap; }
-.pad-score b { font-size: 2.4rem; color: var(--accent); }
-.pad-foot { min-height: 4em; text-align: center; font-size: 1.2rem; }
+.pad-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; width: 100%; }
+.pad-head .quiet { font-size: .9rem; color: var(--muted); }
+.pad-name { font-size: 1.4rem; overflow-wrap: anywhere; }
+.pad-score b { font-size: 2.6rem; line-height: 1.1; color: var(--accent); }
+.pad-foot { min-height: 5em; text-align: center; font-size: 1.2rem; }
 .buzzer {
   width: min(78vw, 50vh);
   aspect-ratio: 1;
@@ -89,44 +104,64 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   -webkit-tap-highlight-color: transparent;
 }
 .buzzer.pressed { background: var(--accent); color: var(--on-accent); transform: translateY(10px); box-shadow: 0 4px 0 #b8860f; }
+.result p { font-size: 1.6rem; }
+.result h1 { font-size: 4.5rem; color: var(--accent); margin: 0; }
 
-/* 關主測試頁 */
-.host { display: grid; grid-template-columns: 17rem minmax(0, 1fr) 19rem; gap: 2rem; min-height: 100vh; padding: 1.5rem; }
-.join-side { display: grid; gap: .8rem; align-content: start; }
-.qr { background: #fff; border-radius: 8px; line-height: 0; }
-.qr svg { width: 100%; height: auto; }
-.url { overflow-wrap: anywhere; }
-.net { font-weight: 700; color: var(--accent); }
+/* 關主：場次清單和檢查題目 */
+.page { display: grid; gap: 1.2rem; max-width: 60rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.page-foot { display: flex; align-items: center; gap: 1.5rem; margin-top: 1rem; }
+.net { color: var(--accent); }
 .net.ready { color: #62d995; }
-.stage { display: grid; gap: 1.5rem; grid-template-rows: 15rem auto 1fr; }
-.big {
+.sessions li {
   display: grid;
-  place-content: center;
-  justify-items: center;
-  text-align: center;
-  background: var(--panel);
-  border-radius: 8px;
-  font-size: 5rem;
-  font-weight: 700;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--line);
 }
-.big small { font-size: 1.5rem; font-weight: 400; }
-.big.open { background: var(--right); }
-.big.won { color: var(--accent); }
-.buttons { display: flex; gap: .8rem; flex-wrap: wrap; }
-.arrivals ol { columns: 3; margin-top: .5rem; }
-.players { background: var(--panel); border-radius: 8px; padding: 1.2rem; display: grid; gap: .8rem; align-content: start; }
-.players h2 b { color: var(--accent); font-size: 1.8rem; }
-.players li, .bots li { display: grid; grid-template-columns: minmax(0, 1fr) auto 2em; gap: .8rem; align-items: baseline; padding: .25rem 0; border-bottom: 1px solid var(--line); }
-.players li b, .bots li b { text-align: right; }
-.who { overflow-wrap: anywhere; }
-.offline { opacity: .5; }
+.status { color: var(--muted); }
+.status.playing { color: var(--accent); }
+.report { background: var(--panel); border-radius: 8px; padding: 1rem 1.2rem; }
+.report.bad { background: #5c241d; }
+.report.private { color: var(--accent); }
+.report ul { list-style: disc; padding-left: 1.3em; }
+.rules { list-style: decimal; padding-left: 1.6em; }
+.type-head { margin-top: 1.5rem; color: var(--accent); }
+.type-head small, .card small { color: var(--muted); font-weight: 400; font-size: .9rem; margin-left: .5em; }
+.card { display: grid; gap: .3rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--line); }
+.card-text { font-size: 1.2rem; white-space: pre-line; }
+.card-answer { color: #62d995; }
+.card-files { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.card-files img, .card-files video { display: block; max-width: 20rem; max-height: 12rem; border-radius: 8px; }
 
+/* 關主：進行中 */
+.console { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100vh; }
+.controls { display: grid; gap: .6rem; padding: .7rem 1rem; background: #0c1b2a; border-top: 1px solid var(--line); font-size: 1rem; }
+.bar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.bar .quiet { padding: .25em .8em; }
+.bar p { margin-right: 1rem; }
+.gap { flex: 1; }
+.secret b { color: #62d995; }
+.tip { color: var(--accent); }
+.manage { width: 44rem; max-width: calc(100vw - 2rem); }
+.manage table { width: 100%; border-collapse: collapse; margin-top: .8rem; }
+.manage th { text-align: left; font-weight: 400; color: var(--muted); }
+.manage th, .manage td { padding: .35rem .6rem .35rem 0; border-bottom: 1px solid var(--line); }
+.manage .adjust { white-space: nowrap; }
+.manage .adjust b { display: inline-block; min-width: 2.2em; text-align: center; }
+.manage .adjust button, .manage td .quiet { padding: .15em .7em; }
+
+/* 大電視 */
+.tv { height: 100vh; }
+.tv-start { position: fixed; inset: 0; border-radius: 0; background: rgb(5 14 23 / .88); display: grid; place-content: center; gap: .5rem; white-space: normal; }
+.tv-start strong { font-size: max(1.6rem, 3.2vw); color: var(--accent); }
+.tv-start span { font-weight: 400; font-size: max(1rem, 1.6vw); }
+.tv-lost { position: fixed; inset: auto 0 0; padding: .6rem; text-align: center; background: #5c241d; }
+
+/* 模擬玩家 */
 .bots { display: grid; gap: 1rem; justify-items: start; max-width: 40rem; margin: 0 auto; padding: 2rem 1.5rem; }
 .bots ul { width: 100%; }
-
-@media (max-width: 1000px) {
-  .host { grid-template-columns: minmax(0, 1fr); }
-  .qr { max-width: 17rem; }
-}
+.bots li { display: grid; grid-template-columns: minmax(0, 1fr) auto 2em; gap: .8rem; align-items: baseline; padding: .25rem 0; border-bottom: 1px solid var(--line); }
+.bots li b { text-align: right; }

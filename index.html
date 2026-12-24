@@ -11,7 +11,17 @@
 </head>
 <body>
 <main id="app" v-cloak>
-  <form v-if="status === 'online' && me.known && !me.joined" class="join" @submit.prevent="join">
+  <section v-if="page === 'notice'" class="notice" role="status">
+    <h1>{{ notice }}</h1>
+  </section>
+
+  <section v-else-if="page === 'removed'" class="notice">
+    <h1>你已被移出遊戲</h1>
+    <p>再加入的話，分數會從 0 開始。</p>
+    <button class="primary" @click="me.removed = false">重新加入</button>
+  </section>
+
+  <form v-else-if="page === 'join'" class="join" @submit.prevent="join">
     <h1>加入搶答</h1>
     <label for="name">你的名字（最多 8 個字）</label>
     <input id="name" v-model="input" maxlength="16" autocomplete="off" enterkeyhint="go">
@@ -19,24 +29,38 @@
     <button class="primary">加入</button>
   </form>
 
-  <section v-else-if="me.joined && status !== 'replaced'" class="pad" @contextmenu.prevent>
+  <section v-else-if="page === 'result'" class="notice result">
+    <p>{{ me.name }}</p>
+    <h1>第 {{ me.rank }} 名</h1>
+    <p>{{ me.score }} 分</p>
+  </section>
+
+  <section v-else class="pad" @contextmenu.prevent>
     <header class="pad-head">
-      <span class="pad-name">{{ me.name }}</span>
-      <span class="pad-score"><b>{{ me.score }}</b> 分</span>
+      <div>
+        <p class="pad-name">{{ me.name }}</p>
+        <p class="pad-score"><b>{{ me.score }}</b> 分</p>
+      </div>
+      <button type="button" class="quiet" :disabled="status !== 'online'" @click="askLeave">離開遊戲</button>
     </header>
     <button type="button" class="buzzer" :class="{ pressed }"
       @pointerdown.prevent="press" @pointerup="release" @pointercancel="release" @pointerleave="release"
       @keydown.space.prevent="press" @keyup.space="release">搶答</button>
     <footer class="pad-foot">
-      <p v-if="status !== 'online'" class="error" role="status">{{ statusText }}</p>
+      <p>{{ me.label }}</p>
+      <p v-if="status !== 'online'" class="error" role="status">{{ notice }}</p>
       <p v-else-if="me.wrong" class="error" role="status">這題不能再搶</p>
-      <p class="hint">{{ status === 'online' && rtt !== null ? `連線正常，延遲 ${rtt} 毫秒` : '　' }}</p>
     </footer>
   </section>
 
-  <section v-else class="notice" role="status">
-    <h1>{{ statusText || '正在連線…' }}</h1>
-  </section>
+  <dialog id="leave">
+    <h2>要離開遊戲嗎？</h2>
+    <p>你的名字和分數會保留，之後可以再加入，接著玩。</p>
+    <form method="dialog" class="buttons">
+      <button>繼續玩</button>
+      <button class="wrong" @click="leave">離開</button>
+    </form>
+  </dialog>
 </main>
 </body>
 </html>

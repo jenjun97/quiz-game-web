@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>搶答遊戲｜大電視</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/stage.css">
+  <script type="module" src="js/screen.js"></script>
+</head>
+<body>
+<main id="app" class="tv" v-cloak>
+  <Stage :view="view" @media="onMedia"></Stage>
+  <button v-if="!unlocked" class="tv-start" @click="start">
+    <strong>把這個視窗拖到大電視上，再點一下這裡</strong>
+    <span>會放大成全螢幕，並開啟聲音</span>
+  </button>
+  <p v-else-if="lost" class="tv-lost" role="status">關主頁沒有回應，請確認它還開著</p>
+</main>
+</body>
+</html>
