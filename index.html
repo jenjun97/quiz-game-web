@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>搶答</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="lib/peerjs.min.js"></script>
+  <script type="module" src="js/player.js"></script>
+</head>
+<body>
+<main id="app" v-cloak>
+  <form v-if="status === 'online' && me.known && !me.joined" class="join" @submit.prevent="join">
+    <h1>加入搶答</h1>
+    <label for="name">你的名字（最多 8 個字）</label>
+    <input id="name" v-model="input" maxlength="16" autocomplete="off" enterkeyhint="go">
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <button class="primary">加入</button>
+  </form>
+
+  <section v-else-if="me.joined && status !== 'replaced'" class="pad" @contextmenu.prevent>
+    <header class="pad-head">
+      <span class="pad-name">{{ me.name }}</span>
+      <span class="pad-score"><b>{{ me.score }}</b> 分</span>
+    </header>
+    <button type="button" class="buzzer" :class="{ pressed }"
+      @pointerdown.prevent="press" @pointerup="release" @pointercancel="release" @pointerleave="release"
+      @keydown.space.prevent="press" @keyup.space="release">搶答</button>
+    <footer class="pad-foot">
+      <p v-if="status !== 'online'" class="error" role="status">{{ statusText }}</p>
+      <p v-else-if="me.wrong" class="error" role="status">這題不能再搶</p>
+      <p class="hint">{{ status === 'online' && rtt !== null ? `連線正常，延遲 ${rtt} 毫秒` : '　' }}</p>
+    </footer>
+  </section>
+
+  <section v-else class="notice" role="status">
+    <h1>{{ statusText || '正在連線…' }}</h1>
+  </section>
+</main>
+</body>
+</html>

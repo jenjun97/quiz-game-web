@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>模擬玩家｜連線小測試</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="lib/peerjs.min.js"></script>
+  <script type="module" src="js/test-players.js"></script>
+</head>
+<body>
+<main id="app" v-cloak>
+  <section v-if="!room" class="notice"><h1>請從關主頁的「開啟 12 個模擬玩家」進來</h1></section>
+  <section v-else class="bots">
+    <h1>模擬玩家：{{ onlineCount }} / {{ total }} 人已加入</h1>
+    <p>這一頁不要關。模擬玩家在同一台電腦上，幾乎一定比手機快，想看手機搶到時請先停止連按。</p>
+    <button class="primary" @click="mashing = !mashing">{{ mashing ? '停止連按' : '開始連按' }}</button>
+    <ul>
+      <li v-for="b in bots" :key="b.name">
+        <span class="who">{{ b.name }}</span>
+        <span class="hint">{{ b.status === 'online' ? '已連上' : b.status === 'connecting' ? '連線中' : '連不上，重試中' }}</span>
+        <b>{{ b.score }}</b>
+      </li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

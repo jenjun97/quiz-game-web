@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>關主｜連線小測試</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="lib/peerjs.min.js"></script>
+  <script type="module" src="js/host.js"></script>
+</head>
+<body>
+<main id="app" v-cloak>
+  <section v-if="duplicate" class="notice">
+    <h1>關主頁已經在另一個分頁開啟</h1>
+    <p>請回到原本的分頁。如果已經關掉，重新整理這一頁就可以。</p>
+  </section>
+
+  <div v-else class="host">
+    <aside class="join-side">
+      <div class="qr" v-html="qrSvg"></div>
+      <p class="net" :class="live.net" role="status">{{ netText }}</p>
+      <p class="hint url">{{ link }}</p>
+      <a :href="simLink" target="_blank">開啟 12 個模擬玩家</a>
+    </aside>
+
+    <section class="stage">
+      <div class="big" :class="game.phase" aria-live="polite">
+        <template v-if="game.phase === 'counting'">{{ live.count }}</template>
+        <template v-else-if="game.phase === 'open'">請搶答</template>
+        <template v-else-if="game.phase === 'won'">
+          <span>{{ winnerName }}</span>
+          <small>{{ game.judged === null ? '搶到了' : game.judged ? '答對，加 1 分' : '答錯' }}</small>
+        </template>
+        <small v-else>按「準備搶答」，倒數 3 秒後開放</small>
+      </div>
+      <div class="buttons">
+        <button class="primary" :disabled="game.phase !== 'idle' || !game.players.length" @click="ready">準備搶答</button>
+        <button class="right" :disabled="game.phase !== 'won' || game.judged !== null" @click="judge(true)">答對</button>
+        <button class="wrong" :disabled="game.phase !== 'won' || game.judged !== null" @click="judge(false)">答錯</button>
+        <button :disabled="game.phase !== 'won' || game.judged === true" @click="clearWinner">清空搶答者</button>
+        <button @click="next">下一題</button>
+      </div>
+      <div class="arrivals">
+        <h2>這一輪到達的順序（只有測試版顯示）</h2>
+        <p class="hint">收到 {{ live.received }} 則搶答，第一個有效的算搶到。</p>
+        <ol>
+          <li v-for="a in live.arrivals" :key="a.pid">{{ a.name }} <span class="hint">{{ a.ms }} 毫秒</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <aside class="players">
+      <h2>線上 <b>{{ onlineCount }}</b> 人，共加入 {{ rows.length }} 人</h2>
+      <ul>
+        <li v-for="p in rows" :key="p.pid" :class="{ offline: !p.online }">
+          <span class="who">{{ p.name }}</span>
+          <span class="hint">{{ !p.online ? '離線' : p.rtt === undefined ? '' : `${p.rtt} 毫秒` }}</span>
+          <b>{{ p.score }}</b>
+        </li>
+      </ul>
+      <button class="quiet" :disabled="!rows.length" @click="reset">清除玩家，重新測試</button>
+    </aside>
+  </div>
+</main>
+</body>
+</html>
