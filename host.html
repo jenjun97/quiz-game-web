@@ -81,74 +81,81 @@
     </div>
 
     <template v-if="ui.quiz">
-      <p class="report private">這一頁看得到答案，請不要讓玩家看到螢幕。</p>
-      <h2>遊戲說明</h2>
-      <ol class="rules"><li v-for="(rule, i) in ui.quiz.rules" :key="i">{{ rule }}</li></ol>
-      <template v-for="t in ui.quiz.types" :key="t.name">
-        <h2 class="type-head">{{ t.name }} <small>{{ t.subtitle }}</small></h2>
-        <article v-for="item in ui.quiz.questions.filter((x) => x.type === t.name)" :key="item.row" class="card">
-          <h3>{{ item.label }} <small>{{ item.mode }}，Excel 第 {{ item.row }} 列</small></h3>
-          <p class="card-text">{{ item.text }}</p>
-          <p v-if="item.note" class="hint">備註：{{ item.note }}</p>
-          <p v-if="item.options.length">{{ item.options.map((o) => `${o.key} ${o.text}`).join('　') }}</p>
-          <p class="card-answer">答案：{{ answerText(item) || '沒有填' }}</p>
-          <div class="card-files">
-            <figure v-for="f in [['題目', item.file], ['答案', item.answerFile]].filter((x) => x[1])" :key="f[0]">
-              <figcaption class="hint">{{ f[0] }}檔案：{{ f[1] }}</figcaption>
-              <template v-if="S.files[f[1]]">
-                <img v-if="S.files[f[1]].kind === 'image'" :src="S.files[f[1]].url" alt="">
-                <video v-else-if="S.files[f[1]].kind === 'video'" :src="S.files[f[1]].url" controls preload="metadata"></video>
-                <audio v-else :src="S.files[f[1]].url" controls preload="metadata"></audio>
-              </template>
-              <p v-else class="error">沒有載入</p>
-            </figure>
-          </div>
-        </article>
-      </template>
+      <details class="fold">
+        <summary>遊戲說明 <small>{{ ui.quiz.rules.length }} 條</small></summary>
+        <ol class="rules"><li v-for="(rule, i) in ui.quiz.rules" :key="i">{{ rule }}</li></ol>
+      </details>
+      <details class="fold">
+        <summary>題目和答案 <small>{{ ui.quiz.questions.length }} 題，打開會看到答案，請避開玩家</small></summary>
+        <template v-for="t in ui.quiz.types" :key="t.name">
+          <h2 class="type-head">{{ t.name }} <small>{{ t.subtitle }}</small></h2>
+          <article v-for="item in ui.quiz.questions.filter((x) => x.type === t.name)" :key="item.row" class="card">
+            <h3>{{ item.label }} <small>{{ item.mode }}，Excel 第 {{ item.row }} 列</small></h3>
+            <p class="card-text">{{ item.text }}</p>
+            <p v-if="item.note" class="hint">備註：{{ item.note }}</p>
+            <p v-if="item.options.length">{{ item.options.map((o) => `${o.key} ${o.text}`).join('　') }}</p>
+            <p class="card-answer">答案：{{ answerText(item) || '沒有填' }}</p>
+            <div class="card-files">
+              <figure v-for="f in [['題目', item.file], ['答案', item.answerFile]].filter((x) => x[1])" :key="f[0]">
+                <figcaption class="hint">{{ f[0] }}檔案：{{ f[1] }}</figcaption>
+                <template v-if="S.files[f[1]]">
+                  <img v-if="S.files[f[1]].kind === 'image'" :src="S.files[f[1]].url" alt="">
+                  <video v-else-if="S.files[f[1]].kind === 'video'" :src="S.files[f[1]].url" controls preload="metadata"></video>
+                  <audio v-else :src="S.files[f[1]].url" controls preload="metadata"></audio>
+                </template>
+                <p v-else class="error">沒有載入</p>
+              </figure>
+            </div>
+          </article>
+        </template>
+      </details>
     </template>
   </section>
 
   <!-- 進行中 -->
   <div v-else class="console">
-    <Stage :view="view" :audible="!screen.on" @media="onMedia"></Stage>
+    <Stage :view="view" @media="onMedia"></Stage>
 
     <footer class="controls">
-      <div class="bar">
-        <p class="net" :class="live.net" role="status">{{ netText }}</p>
-        <p v-if="screen.on && q && S.game.step === 'question'" class="secret">只有你看得到的答案：<b>{{ answerText(q) || '沒有填' }}</b></p>
-        <p v-if="screen.on && !screen.unlocked" class="error">請先點一下大電視畫面，才播得出聲音</p>
-        <p v-if="hint" class="tip" role="status">{{ hint }}</p>
-        <span class="gap"></span>
-        <button class="quiet" @click="openScreen">{{ screen.on ? '大電視已連接' : '開啟大電視畫面' }}</button>
-        <button class="quiet" @click="manage">玩家管理</button>
-        <button v-if="['type', 'question'].includes(S.game.step)" class="quiet" @click="finish">結束遊戲</button>
-        <button class="quiet" @click="backToList">回場次清單</button>
+      <!-- 常用按鈕：照一題的操作順序排列，「下一題」在每一頁都在同一個位置 -->
+      <div class="main-buttons">
+        <template v-if="S.game.step === 'question'">
+          <button class="primary" :disabled="!can.ready" @click="ready">準備搶答</button>
+          <button class="right" :disabled="!can.judge" @click="judge(true)">答對</button>
+          <button class="wrong" :disabled="!can.judge" @click="judge(false)">答錯</button>
+          <button :class="{ primary: can.clear && !can.judge }" :disabled="!can.clear" @click="clearWinner">清空搶答者</button>
+          <button :disabled="!can.reveal" @click="reveal">答案</button>
+          <button :class="{ primary: can.done }" :disabled="!can.move" @click="next">{{ nextText }}</button>
+        </template>
+        <button v-else-if="S.game.step === 'result'" class="to-next" @click="backToGame">返回遊戲</button>
+        <template v-else>
+          <button v-if="S.game.step !== 'lobby'" class="to-prev" @click="prev">{{ S.game.step === 'type' && S.game.index > 0 ? '上一題' : '上一頁' }}</button>
+          <button class="primary to-next" @click="next">{{ nextText }}</button>
+        </template>
       </div>
 
-      <div v-if="S.game.step === 'question'" class="bar">
-        <button class="primary" :disabled="!can.ready" @click="ready">準備搶答</button>
-        <button class="right" :disabled="!can.judge" @click="judge(true)">答對</button>
-        <button class="wrong" :disabled="!can.judge" @click="judge(false)">答錯</button>
-        <button :disabled="!can.clear" @click="clearWinner">清空搶答者</button>
-        <button :disabled="!can.rejudge" @click="rejudge">改判</button>
-        <span class="gap"></span>
-        <button :disabled="!can.playQuestion" @click="toggleMedia('question')">{{ media.slot === 'question' && media.playing ? '暫停題目' : '播放題目' }}</button>
-        <button :disabled="!(can.playQuestion || can.playAnswer)" @click="replay">從頭播放</button>
-        <button :disabled="!can.reveal" @click="reveal">答案</button>
-        <button :disabled="!can.playAnswer" @click="toggleMedia('answer')">{{ media.slot === 'answer' && media.playing ? '暫停答案' : '播放答案' }}</button>
-        <span class="gap"></span>
-        <button :disabled="!can.move" @click="redo">本題重來</button>
-        <button :disabled="!can.move" @click="prev">上一題</button>
-        <button class="primary" :disabled="!can.move" @click="next">{{ nextText }}</button>
-      </div>
-      <div v-else-if="S.game.step === 'result'" class="bar">
-        <span class="gap"></span>
-        <button @click="backToGame">返回遊戲</button>
-      </div>
-      <div v-else class="bar">
-        <span class="gap"></span>
-        <button v-if="S.game.step !== 'lobby'" @click="prev">{{ S.game.step === 'type' && S.game.index > 0 ? '上一題' : '上一頁' }}</button>
-        <button class="primary" @click="next">{{ nextText }}</button>
+      <div class="more-buttons">
+        <p class="tip" :class="status.kind" role="status">{{ status.text }}</p>
+        <template v-if="S.game.step === 'question'">
+          <div class="group" role="group" aria-label="影音">
+            <span>影音</span>
+            <button :disabled="!can.playQuestion" @click="toggleMedia('question')">{{ media.slot === 'question' && media.playing ? '暫停題目' : '播放題目' }}</button>
+            <button :disabled="!(can.playQuestion || can.playAnswer)" @click="replay">從頭播放</button>
+            <button :disabled="!can.playAnswer" @click="toggleMedia('answer')">{{ media.slot === 'answer' && media.playing ? '暫停答案' : '播放答案' }}</button>
+          </div>
+          <div class="group" role="group" aria-label="修正">
+            <span>修正</span>
+            <button :disabled="!can.rejudge" @click="rejudge">改判</button>
+            <button :disabled="!can.move" @click="redo">本題重來</button>
+            <button :disabled="!can.move" @click="prev">上一題</button>
+          </div>
+        </template>
+        <div class="group" role="group" aria-label="其他">
+          <button class="quiet" @click="openScreen">{{ screen.on ? '大電視已連接' : '開啟大電視畫面' }}</button>
+          <button class="quiet" @click="manage">玩家管理</button>
+          <button v-if="['type', 'question'].includes(S.game.step)" class="quiet" @click="finish">結束遊戲</button>
+          <button class="quiet" @click="backToList">回場次清單</button>
+        </div>
       </div>
     </footer>
 

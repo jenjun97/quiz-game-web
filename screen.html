@@ -11,12 +11,9 @@
 </head>
 <body>
 <main id="app" class="tv" v-cloak>
-  <Stage :view="view" @media="onMedia"></Stage>
-  <button v-if="!unlocked" class="tv-start" @click="start">
-    <strong>把這個視窗拖到大電視上，再點一下這裡</strong>
-    <span>會放大成全螢幕，並開啟聲音</span>
-  </button>
-  <p v-else-if="lost" class="tv-lost" role="status">關主頁沒有回應，請確認它還開著</p>
+  <Stage :view="view" :sound="false" :sync="sync"></Stage>
+  <button class="tv-start" @click="fullscreen">拖到大電視後，點這裡全螢幕</button>
+  <p v-if="lost" class="tv-lost" role="status">關主頁沒有回應，請確認它還開著</p>
 </main>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* 給大家看的畫面。尺寸都跟著畫面大小縮放（--u），筆電和大電視的比例一樣。 */
-.stage { container-type: size; height: 100%; overflow: hidden; background: var(--bg); }
+.stage { position: relative; container-type: size; height: 100%; overflow: hidden; background: var(--bg); }
 .stage > section { --u: min(1cqw, 1.75cqh); height: 100%; padding: calc(var(--u) * 2.5); font-size: calc(var(--u) * 1.7); }
 .stage h1 { line-height: 1.25; text-wrap: pretty; overflow-wrap: anywhere; }
 .stage small { font-size: .65em; color: var(--muted); margin-left: .4em; font-weight: 400; }
@@ -91,6 +91,14 @@
 .s-buzz.pending em { color: #7a1f12; }
 .s-buzz.right { background: var(--right); }
 .s-buzz.wrong { background: #7a2a20; }
+
+.s-cover { --u: min(1cqw, 1.75cqh); position: absolute; inset: 0; display: grid; place-content: center; background: rgb(12 27 42 / .96); pointer-events: none; }
+.s-cover b { font-size: calc(var(--u) * 42); line-height: 1; color: var(--accent); animation: pop .3s ease-out; }
+.s-cover.go { background: var(--right); animation: leave .3s 1s forwards; }
+.s-cover.go b { font-size: calc(var(--u) * 24); color: #fff; }
+@keyframes pop { from { transform: scale(1.25); } }
+@keyframes leave { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .s-cover b { animation: none; } }
 
 .s-side { grid-area: side; display: flex; flex-direction: column; gap: calc(var(--u) * 1); min-height: 0; background: var(--panel); border-radius: 8px; padding: calc(var(--u) * 1.4); }
 .s-side h2 { font-size: calc(var(--u) * 1.7); font-weight: 400; color: var(--muted); }

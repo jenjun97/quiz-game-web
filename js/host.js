@@ -18,8 +18,8 @@ const ui = reactive({
 });
 const S = reactive({ game: null, files: {} });
 const live = reactive({ online: {}, rtt: {}, net: 'connecting', count: 0 });
-const media = reactive({ slot: 'question', action: 'pause', seq: 0, playing: false, blocked: false });
-const screen = reactive({ on: false, unlocked: false, lastSeen: 0 });
+const media = reactive({ slot: 'question', action: 'pause', seq: 0, playing: false });
+const screen = reactive({ on: false, lastSeen: 0 });
 
 // ---------- 確認視窗 ----------
 // 不用瀏覽器內建的 confirm，因為它會讓整頁停住，手機會以為關主斷線
@@ -32,6 +32,7 @@ function ask(text, ok) {
 }
 function closeDialog(result) {
   document.getElementById('ask').close();
+  document.activeElement?.blur(); // 不然剛按過的按鈕會留著黃框，像是要再按一次
   answerDialog?.(result);
   answerDialog = null;
 }
@@ -187,14 +188,14 @@ const answerFile = (q) => {
   return S.files[q.file]?.kind === 'audio' ? q.file : ''; // 音樂題沒放答案檔，公布時重播題目
 };
 function command(action, slot = media.slot) {
-  Object.assign(media, { slot, action, seq: media.seq + 1, blocked: false });
+  Object.assign(media, { slot, action, seq: media.seq + 1 });
 }
 function resetMedia() {
-  Object.assign(media, { slot: 'question', action: 'pause', seq: media.seq + 1, playing: false, blocked: false });
+  Object.assign(media, { slot: 'question', action: 'pause', seq: media.seq + 1, playing: false });
 }
 function onMedia(event) {
-  if ('playing' in event) media.playing = event.playing;
-  if (event.blocked) media.blocked = true;
+  media.playing = event.playing;
+  channel.postMessage({ from: 'host', sync: { ...event, at: Date.now() } }); // 大電視的影片跟著走
 }
 const toggleMedia = (slot) => command(media.slot === slot && media.playing ? 'pause' : 'play', slot);
 
@@ -335,24 +336,19 @@ const sendView = () => channel.postMessage({ from: 'host', view: JSON.parse(view
 function connectScreen() {
   channel.onmessage = ({ data }) => {
     if (data.from !== 'screen') return;
-    if (data.bye) return setScreen(false);
+    if (data.bye) {
+      screen.on = false;
+      return;
+    }
     screen.lastSeen = Date.now();
-    if ('unlocked' in data) screen.unlocked = data.unlocked;
-    if (data.media) onMedia(data.media);
     if (data.hello || !screen.on) sendView();
-    setScreen(true);
+    screen.on = true;
   };
   watch(viewText, sendView);
   setInterval(() => {
-    if (screen.on && Date.now() - screen.lastSeen > 5000) setScreen(false);
+    if (screen.on && Date.now() - screen.lastSeen > 5000) screen.on = false;
     channel.postMessage({ from: 'host' }); // 讓大電視知道關主頁還開著
   }, 1000);
-}
-function setScreen(on) {
-  if (screen.on === on) return;
-  screen.on = on;
-  media.playing = false;
-  if (!on) screen.unlocked = false;
 }
 const openScreen = () => window.open('screen.html', 'quiz-screen', 'popup,width=1280,height=720');
 
@@ -377,6 +373,7 @@ createApp({
         playQuestion: playable(q.file),
         playAnswer: r.revealed && playable(answerFile(q)),
         move: !pending,
+        done: g.buzz === 'idle' && (r.revealed || r.judged === true || (!r.winner && !hasRival)), // 這題沒有別的要做，提示按下一題
       };
     });
     // 只有關主看得到的提示
@@ -384,22 +381,26 @@ createApp({
       const g = S.game;
       if (!g || g.step !== 'question') return '';
       const r = G.record(g);
-      if (media.blocked) return '聲音被瀏覽器擋住了，請先點一下大電視畫面';
       if (!G.activePlayers(g).length) return '還沒有玩家加入';
       if (r.winner && r.judged === false) return '按「清空搶答者」，再按「準備搶答」，讓其他人搶';
       if (!r.winner && !r.revealed && r.wrong.length && !can.value.ready && g.buzz === 'idle') return '大家都答錯了，可以公布答案或直接下一題';
       return '';
     });
+    const netText = computed(() => ({
+      connecting: '正在連接配對伺服器',
+      ready: '手機可以加入',
+      taken: '房間代碼還沒釋放，正在重試，最久大約等一分鐘',
+      offline: '連不到配對伺服器，正在重試。已加入的人不受影響',
+    })[live.net]);
+    // 按鈕旁只留一則訊息，最要緊的優先，按鈕才不會被擠得移動位置
+    const status = computed(() => {
+      if (live.net !== 'ready') return { text: netText.value };
+      if (hint.value) return { text: hint.value };
+      return { text: netText.value, kind: 'ready' };
+    });
     return {
-      ui, S, live, media, screen, dialog, isLocal, view, ranks, can, hint, hasSaved, isOnline, answerText,
+      ui, S, live, media, screen, dialog, isLocal, view, ranks, can, netText, status, hasSaved, isOnline, answerText,
       simLink: `test-players.html?room=${room}`,
-      q: computed(() => (S.game ? G.question(S.game) : null)),
-      netText: computed(() => ({
-        connecting: '正在連接配對伺服器',
-        ready: '手機可以加入',
-        taken: '房間代碼還沒釋放，正在重試，最久大約等一分鐘',
-        offline: '連不到配對伺服器，正在重試。已加入的人不受影響',
-      })[live.net]),
       nextText: computed(() => {
         const g = S.game;
         if (!g) return '';

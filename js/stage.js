@@ -11,7 +11,8 @@ function qrSvg(text) {
 export const Stage = {
   props: {
     view: { type: Object, required: true },
-    audible: { type: Boolean, default: true }, // 影音在這個畫面播放
+    sound: { type: Boolean, default: true }, // 聲音由這個畫面播出（關主頁）
+    sync: { type: Object, default: null },   // 大電視用：關主頁目前播到哪裡
   },
   emits: ['media'],
   computed: {
@@ -23,21 +24,31 @@ export const Stage = {
   watch: {
     // 關主每按一次播放或暫停，seq 就會改變
     'view.media.seq': { handler() { this.apply(); }, flush: 'post' },
-    audible(on) { if (!on) this.$refs.player?.pause(); },
+    sync: { handler() { this.follow(); }, flush: 'post' },
   },
   methods: {
     async apply() {
       const player = this.$refs.player;
-      if (!player || !this.audible) return;
+      if (!player || !this.sound) return;
       if (this.media.action === 'pause') return player.pause();
       if (this.media.action === 'restart') player.currentTime = 0;
-      try {
-        await player.play();
-      } catch (e) {
-        if (e.name === 'NotAllowedError') this.$emit('media', { blocked: true });
-      }
+      await player.play().catch(() => {}); // 還沒開始播就被暫停或換題，不算錯誤
     },
-    report(playing) { this.$emit('media', { playing }); },
+    report() {
+      const player = this.$refs.player;
+      if (player && this.sound) this.$emit('media', { playing: !player.paused && !player.ended, time: player.currentTime });
+    },
+    // 大電視只播無聲的影片，跟著關主頁的進度。差一點就調快慢，差很多才直接跳過去
+    follow() {
+      const player = this.$refs.player;
+      if (!player || this.sound || !this.sync) return;
+      const { playing, time, at } = this.sync;
+      const behind = time + (playing ? (Date.now() - at) / 1000 : 0) - player.currentTime;
+      if (Math.abs(behind) > (playing ? 0.5 : 0.1)) player.currentTime += behind;
+      player.playbackRate = playing && Math.abs(behind) > 0.04 && Math.abs(behind) <= 0.5 ? 1 + Math.sign(behind) * 0.1 : 1;
+      if (!playing) player.pause();
+      else if (player.paused && !player.ended) player.play().catch(() => {});
+    },
   },
   template: `
 <div class="stage">
@@ -89,15 +100,13 @@ export const Stage = {
       <div class="s-main" :class="{ split: ['image', 'video'].includes(media.kind) && (view.question.options.length || view.answer) }">
         <div v-if="media.url" class="s-media" :class="media.kind">
           <img v-if="media.kind === 'image'" :src="media.url" :key="media.url" alt="">
-          <template v-else-if="audible">
-            <video v-if="media.kind === 'video'" ref="player" :src="media.url" :key="media.url" playsinline preload="auto"
-              @play="report(true)" @pause="report(false)" @ended="report(false)"></video>
-            <audio v-else ref="player" :src="media.url" :key="media.url" preload="auto"
-              @play="report(true)" @pause="report(false)" @ended="report(false)"></audio>
-          </template>
-          <div v-if="media.kind === 'audio' || (media.kind === 'video' && !audible)" class="s-sound" :class="{ playing: media.playing }">
+          <video v-else-if="media.kind === 'video'" ref="player" :src="media.url" :key="media.url" :muted="!sound" playsinline preload="auto"
+            @play="report" @pause="report" @ended="report" @timeupdate="report"></video>
+          <audio v-else-if="sound" ref="player" :src="media.url" :key="media.url" preload="auto"
+            @play="report" @pause="report" @ended="report"></audio>
+          <div v-if="media.kind === 'audio'" class="s-sound" :class="{ playing: media.playing }">
             <i v-for="n in 5" :key="n"></i>
-            <span>{{ media.kind === 'audio' ? '音樂' : '影片' }}{{ media.playing ? '播放中' : '' }}</span>
+            <span>音樂{{ media.playing ? '播放中' : '' }}</span>
           </div>
         </div>
         <div v-if="view.question.options.length || view.answer" class="s-choices">
@@ -146,5 +155,11 @@ export const Stage = {
       <li v-for="r in others" :key="r.id"><span>{{ r.rank }}</span><span class="who">{{ r.name }}</span><b>{{ r.score }}</b></li>
     </ol>
   </section>
+
+  <!-- 倒數蓋住整個畫面；「請搶答」顯示一下就淡出，露出題目。下方的狀態列已會唸出來，這裡不重複 -->
+  <template v-if="view.step === 'question'">
+    <div v-if="view.buzz.state === 'counting'" class="s-cover" aria-hidden="true"><b :key="view.buzz.count">{{ view.buzz.count }}</b></div>
+    <div v-else-if="view.buzz.state === 'open'" class="s-cover go" aria-hidden="true"><b>請搶答</b></div>
+  </template>
 </div>`,
 };

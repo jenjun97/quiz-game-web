@@ -125,26 +125,51 @@ dialog .buttons, dialog form { margin-top: 1.5rem; }
 .status.playing { color: var(--accent); }
 .report { background: var(--panel); border-radius: 8px; padding: 1rem 1.2rem; }
 .report.bad { background: #5c241d; }
-.report.private { color: var(--accent); }
 .report ul { list-style: disc; padding-left: 1.3em; }
+.fold { min-width: 0; background: var(--panel); border-radius: 8px; overflow-wrap: anywhere; }
+.fold summary { padding: 1rem 1.2rem; font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+.fold summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+.fold summary small { color: var(--muted); font-weight: 400; font-size: .9rem; margin-left: .5em; }
+.fold > :not(summary) { margin-left: 1.2rem; margin-right: 1.2rem; }
+.fold > :last-child:not(summary) { margin-bottom: 1.2rem; }
 .rules { list-style: decimal; padding-left: 1.6em; }
-.type-head { margin-top: 1.5rem; color: var(--accent); }
+.type-head { margin-top: 1rem; color: var(--accent); }
 .type-head small, .card small { color: var(--muted); font-weight: 400; font-size: .9rem; margin-left: .5em; }
-.card { display: grid; gap: .3rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--line); }
+.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; padding: 1.2rem 0; border-bottom: 1px solid var(--line); }
 .card-text { font-size: 1.2rem; white-space: pre-line; }
 .card-answer { color: #62d995; }
 .card-files { display: flex; gap: 1.5rem; flex-wrap: wrap; }
-.card-files img, .card-files video { display: block; max-width: 20rem; max-height: 12rem; border-radius: 8px; }
+.card-files figure { min-width: 0; max-width: 100%; }
+.card-files audio { display: block; max-width: 100%; }
+.card-files img, .card-files video { display: block; max-width: min(20rem, 100%); max-height: 12rem; border-radius: 8px; }
 
 /* 關主：進行中 */
 .console { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100vh; }
-.controls { display: grid; gap: .6rem; padding: .7rem 1rem; background: #0c1b2a; border-top: 1px solid var(--line); font-size: 1rem; }
-.bar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-.bar .quiet { padding: .25em .8em; }
-.bar p { margin-right: 1rem; }
-.gap { flex: 1; }
-.secret b { color: #62d995; }
-.tip { color: var(--accent); }
+.controls { display: grid; gap: .7rem; padding: .8rem 1rem; background: #0c1b2a; border-top: 1px solid var(--line); font-size: 1rem; }
+.main-buttons, .more-buttons { width: 100%; max-width: 84rem; margin: 0 auto; }
+.main-buttons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .7rem; }
+.main-buttons button { padding: .55em .3em; font-size: 1.45rem; }
+.to-prev { grid-column: 5; }
+.to-next { grid-column: 6; }
+.more-buttons { display: flex; align-items: center; gap: .5rem 1.4rem; }
+.group { display: flex; align-items: center; gap: .4rem; }
+.group span { color: var(--muted); font-size: .85rem; }
+.group button { padding: .35em .7em; }
+.tip { flex: 1; min-width: 0; color: var(--accent); font-size: .9rem; line-height: 1.2; }
+.tip.ready { color: #62d995; }
+@media (max-width: 1300px) {
+  .more-buttons { flex-wrap: wrap; justify-content: center; }
+  .tip { flex-basis: 100%; text-align: center; }
+}
+@media (max-width: 800px) {
+  .controls { padding: .6rem; }
+  .main-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .main-buttons button { font-size: 1.1rem; }
+  .to-prev { grid-column: 2; }
+  .to-next { grid-column: 3; }
+  .group { flex-wrap: wrap; justify-content: center; }
+  .group button { font-size: .9rem; }
+}
 .manage { width: 44rem; max-width: calc(100vw - 2rem); }
 .manage table { width: 100%; border-collapse: collapse; margin-top: .8rem; }
 .manage th { text-align: left; font-weight: 400; color: var(--muted); }
@@ -155,9 +180,8 @@ dialog .buttons, dialog form { margin-top: 1.5rem; }
 
 /* 大電視 */
 .tv { height: 100vh; }
-.tv-start { position: fixed; inset: 0; border-radius: 0; background: rgb(5 14 23 / .88); display: grid; place-content: center; gap: .5rem; white-space: normal; }
-.tv-start strong { font-size: max(1.6rem, 3.2vw); color: var(--accent); }
-.tv-start span { font-weight: 400; font-size: max(1rem, 1.6vw); }
+.tv-start { position: fixed; top: .5rem; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--on-accent); }
+@media (display-mode: fullscreen) { .tv-start { display: none; } }
 .tv-lost { position: fixed; inset: auto 0 0; padding: .6rem; text-align: center; background: #5c241d; }
 
 /* 模擬玩家 */
